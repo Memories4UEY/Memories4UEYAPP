@@ -173,7 +173,7 @@
   // "🔄 רענון" button in settings - staff asked for this to be something
   // THEY trigger on purpose after uploading an update, not something the
   // app decides to do on its own.
-  var APP_VERSION = '20261029r';
+  var APP_VERSION = '20261204c';
   function checkForFreshVersion(manual) {
     if (/[?&]_fresh=/.test(location.search)) return;
     if (manual) toast('בודק אם יש עדכון…');
@@ -2938,6 +2938,7 @@
     toast(hadValue ? 'כתובת ההדפסה נשמרה' : 'כתובת ההדפסה הוסרה');
     $('print-modal').classList.remove('active');
   });
+
   var printCopies = 1;
   $('copies-minus').addEventListener('click', function () {
     printCopies = Math.max(1, printCopies - 1);
@@ -4723,13 +4724,14 @@
   //    the tap that triggered the work it followed is no longer "fresh"
   //    enough, so every chunk needs its own confirming tap, not just the
   //    first one.
-  // The chunking machinery stays in place as a safety net, but the limit
-  // itself is now high enough that any realistic event is one chunk - the
-  // hand-written zip writer above (see buildPhotosZip) is the real fix for
-  // the memory problem, replacing JSZip with the same low-overhead
-  // Blob-concatenation pattern the PDF export already proved safe on this
-  // exact ~100-photo real event. If a future event is ever large enough to
-  // need splitting again, lowering this is still a one-line change.
+  // One file again - but the real culprit wasn't the file's size, it was
+  // navigator.share(). The PDF export has handled this exact ~100-photo
+  // event's full data volume reliably every time, and it NEVER calls
+  // share() - it only ever does a plain <a download>. The zip's failures
+  // (blank gallery, a WebKitBlobResource crash, now getting kicked to the
+  // home screen) all happened specifically when handing the file to
+  // share(). So deliver() below now uses the PDF's own proven method as
+  // the only path for one big file, instead of share() at all.
   var CHUNK_SIZE = 10000;
   var zipChunks = null;   // array of row-arrays still waiting to be built
   var zipChunkNum = 0;    // 1-based index of the chunk currently prepared/delivered
@@ -4784,30 +4786,22 @@
       var zipFile = pendingEventZip;
       pendingEventZip = null;
       btn.classList.remove('pulse-ready');
-      var deliver = function () {
-        if (navigator.canShare && navigator.canShare({ files: [zipFile] })) {
-          return navigator.share({ files: [zipFile], title: 'Memories4U' }).catch(function (e) {
-            if (e && e.name === 'AbortError') return;
-            toast('השיתוף נכשל, נסו שוב', 3200);
-          });
-        }
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(zipFile);
-        a.download = zipFile.name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        return Promise.resolve();
-      };
-      deliver().then(function () {
-        if (zipChunks && zipChunks.length) {
-          toast('חלק ' + zipChunkNum + ' מתוך ' + zipChunkTotal + ' נשלח - מכין את החלק הבא...', 4000);
-          prepareNextZipChunk(btn, true); // the next chunk also prepares itself quietly in the background
-        } else {
-          toast('כל התמונות נשלחו, ב-' + zipChunkTotal + ' קבצים', 4500);
-          resetZipExport(btn);
-        }
-      });
+      // The PDF export's own method, exactly - a plain <a download>, never
+      // navigator.share(). Not a fallback anymore: share() is what broke
+      // three different times at this file size, so it's not used here at
+      // all now, regardless of whether the device supports it.
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(zipFile);
+      a.download = zipFile.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast('הקובץ נשמר באפליקציית הקבצים - אפשר לשתף אותו משם ללקוח', 4500);
+      if (zipChunks && zipChunks.length) {
+        prepareNextZipChunk(btn, true); // the next chunk also prepares itself quietly in the background
+      } else {
+        resetZipExport(btn);
+      }
       return;
     }
     if (zipBuilding) { toast('עדיין מכינים - הכפתור יהפוך לירוק כשמוכן', 3000); return; }
