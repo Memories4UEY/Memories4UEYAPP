@@ -173,7 +173,7 @@
   // "🔄 רענון" button in settings - staff asked for this to be something
   // THEY trigger on purpose after uploading an update, not something the
   // app decides to do on its own.
-  var APP_VERSION = '20261231a';
+  var APP_VERSION = '20261231b';
   function checkForFreshVersion(manual) {
     if (/[?&]_fresh=/.test(location.search)) return;
     if (manual) toast('בודק אם יש עדכון…');
@@ -1089,12 +1089,14 @@
   var video = $('video');
   // Digital zoom on the live camera view, so a guest has to physically move
   // closer to the iPad for their face to fill the frame - like a real phone
-  // selfie, instead of the old wide/far shot. 1.12 keeps the composition at
-  // roughly half-body/shoulders ("medium" - chosen over a tighter crop that
-  // risks clipping a tall guest's head if they're not perfectly centered).
+  // selfie, instead of the old wide/far shot. 1.12 (the first value tried)
+  // was too subtle to actually notice on screen; 1.55 frames mostly face/
+  // upper shoulders - a real, visible selfie crop, while still leaving
+  // enough margin that a tall guest's head isn't clipped if they're not
+  // perfectly centered.
   // Must match the crop math in rawFrame() below, or the live preview and
   // the saved photo would show different framing.
-  var CAMERA_ZOOM = 1.12;
+  var CAMERA_ZOOM = 1.55;
   video.style.transform = 'scale(' + (-CAMERA_ZOOM) + ',' + CAMERA_ZOOM + ')';
   var stream = null;
   var countingDown = false;
