@@ -173,7 +173,7 @@
   // "🔄 רענון" button in settings - staff asked for this to be something
   // THEY trigger on purpose after uploading an update, not something the
   // app decides to do on its own.
-  var APP_VERSION = '20261229a';
+  var APP_VERSION = '20261231a';
   function checkForFreshVersion(manual) {
     if (/[?&]_fresh=/.test(location.search)) return;
     if (manual) toast('בודק אם יש עדכון…');
@@ -1087,6 +1087,15 @@
 
   // ---------- Camera ----------
   var video = $('video');
+  // Digital zoom on the live camera view, so a guest has to physically move
+  // closer to the iPad for their face to fill the frame - like a real phone
+  // selfie, instead of the old wide/far shot. 1.12 keeps the composition at
+  // roughly half-body/shoulders ("medium" - chosen over a tighter crop that
+  // risks clipping a tall guest's head if they're not perfectly centered).
+  // Must match the crop math in rawFrame() below, or the live preview and
+  // the saved photo would show different framing.
+  var CAMERA_ZOOM = 1.12;
+  video.style.transform = 'scale(' + (-CAMERA_ZOOM) + ',' + CAMERA_ZOOM + ')';
   var stream = null;
   var countingDown = false;
 
@@ -1212,6 +1221,8 @@
   }
 
   // Raw mirrored capture of the current video frame, no branding applied yet.
+  // Crops to the same center region the CAMERA_ZOOM-scaled live preview
+  // shows, so the saved photo matches what the guest framed on screen.
   function rawFrame() {
     var vw = video.videoWidth || 1080;
     var vh = video.videoHeight || 1440;
@@ -1219,10 +1230,12 @@
     canvas.width = vw;
     canvas.height = vh;
     var ctx = canvas.getContext('2d');
+    var srcW = vw / CAMERA_ZOOM, srcH = vh / CAMERA_ZOOM;
+    var srcX = (vw - srcW) / 2, srcY = (vh - srcH) / 2;
     ctx.save();
     ctx.translate(vw, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, 0, 0, vw, vh);
+    ctx.drawImage(video, srcX, srcY, srcW, srcH, 0, 0, vw, vh);
     ctx.restore();
     sharpenCanvasInPlace(canvas, CAPTURE_SHARPEN_AMOUNT, CAPTURE_SHARPEN_RADIUS);
     return canvas;
